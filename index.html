@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión Rápida de Clientes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 p-4 md:p-8">
+
+  <!-- Pantalla de Clave -->
+  <div id="pantallaLogin" class="min-h-[80vh] flex items-center justify-center">
+    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200 max-w-sm w-full">
+      <h1 class="text-xl font-bold text-slate-900 mb-1">Acceso de Vendedores</h1>
+      <p class="text-xs text-slate-500 mb-4">Vendedor / Pestaña: <strong id="loginVendedor" class="text-slate-700"></strong></p>
+
+      <form id="formLogin" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Clave de acceso</label>
+          <input type="password" id="inputClave" required placeholder="Ingresa tu clave..." class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+        <p id="errorLogin" class="text-xs text-rose-600 hidden"></p>
+        <button type="submit" id="btnEntrar" class="w-full bg-slate-900 text-white py-2 rounded-lg text-sm font-medium hover:bg-slate-800">
+          Ingresar
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Aplicación Principal -->
+  <div id="appPrincipal" class="max-w-5xl mx-auto hidden">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Seguimiento de Clientes</h1>
+        <p class="text-sm text-slate-500">Vendedor / Pestaña: <strong id="labelVendedor" class="text-slate-700"></strong></p>
+      </div>
+      <div class="flex flex-wrap gap-2 w-full md:w-auto items-center">
+        <input type="text" id="buscador" placeholder="Buscar nombre o N°..." class="border rounded-lg px-3 py-2 text-sm w-full md:w-52 bg-white">
+        <select id="filtroEstado" class="border rounded-lg px-3 py-2 text-sm bg-white">
+          <option value="">Todos los estados</option>
+          <option value="Inactivo">Inactivo</option>
+          <option value="En riesgo">En riesgo</option>
+          <option value="Sin compras">Sin compras</option>
+        </select>
+        <button type="button" onclick="cerrarSesion()" class="text-xs text-slate-600 hover:text-slate-900 underline px-2 py-1">
+          Salir
+        </button>
+      </div>
+    </div>
+
+    <div id="loading" class="text-center py-10 text-slate-500 font-medium">Cargando clientes desde Google Sheets...</div>
+    <div id="listaClientes" class="grid gap-3 hidden"></div>
+  </div>
+
+  <!-- Modal Formulario Rápido -->
+  <div id="modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
+      <h2 id="modalTitulo" class="text-lg font-bold text-slate-900"></h2>
+      <p id="modalSubtitulo" class="text-xs text-slate-500 mb-4"></p>
+
+      <form id="formGestion" class="space-y-4">
+        <input type="hidden" id="inputFila">
+        <input type="hidden" id="inputNro">
+        <input type="hidden" id="inputNombre">
+
+        <div>
+          <label class="block text-sm font-medium mb-1">¿Cuál es la resolución?</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="border rounded-lg p-3 flex items-center gap-2 cursor-pointer has-[:checked]:bg-emerald-50 has-[:checked]:border-emerald-500">
+              <input type="radio" name="decision" value="Continúa activo" checked onchange="toggleCampos()">
+              <span class="text-sm font-medium">Sigue activo</span>
+            </label>
+            <label class="border rounded-lg p-3 flex items-center gap-2 cursor-pointer has-[:checked]:bg-rose-50 has-[:checked]:border-rose-500">
+              <input type="radio" name="decision" value="Dar de baja" onchange="toggleCampos()">
+              <span class="text-sm font-medium text-rose-700">Dar de baja</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="bloqueMotivo" class="hidden">
+          <label class="block text-sm font-medium mb-1">Motivo de la baja *</label>
+          <select id="selectMotivo" class="w-full border rounded-lg p-2.5 text-sm bg-white">
+            <option value="">Selecciona un motivo...</option>
+            <option value="Precios / Condiciones comerciales">Precios / Condiciones comerciales</option>
+            <option value="Cierre de negocio / Cambio de rubro">Cierre de negocio / Cambio de rubro</option>
+            <option value="Mala experiencia / Atención o entrega">Mala experiencia / Atención o entrega</option>
+            <option value="Compra a la competencia">Compra a la competencia</option>
+            <option value="Sin respuesta tras varios contactos">Sin respuesta tras varios contactos</option>
+            <option value="Otro motivo">Otro motivo</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="labelNotas" class="block text-sm font-medium mb-1">Anotaciones de seguimiento *</label>
+          <textarea id="textareaNotas" rows="3" required placeholder="Escribe aquí los detalles..." class="w-full border rounded-lg p-2.5 text-sm"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="cerrarModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+          <button type="submit" id="btnGuardar" class="px-4 py-2 text-sm bg-slate-900 text-white rounded-lg hover:bg-slate-800 font-medium">Guardar gestión</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxphr-XNlipBnU90yfVWXzpTz3s-adXSWxkIlC3_rC1LU0O3kUjMukYH9hS2WTQVcQ/exec";
+    const params = new URLSearchParams(window.location.search);
+    const vendedorActual = (params.get("vendedor") || "Diego Liva").trim();
+    const STORAGE_KEY = `clave_vendedor_${vendedorActual}`;
+
+    let claveActual = sessionStorage.getItem(STORAGE_KEY) || "";
+    let clientesData = [];
+
+    document.getElementById('loginVendedor').innerText = vendedorActual;
+    document.getElementById('labelVendedor').innerText = vendedorActual;
+
+    function mostrarApp() {
+      document.getElementById('pantallaLogin').classList.add('hidden');
+      document.getElementById('appPrincipal').classList.remove('hidden');
+    }
+
+    function mostrarLogin(mensajeError = "") {
+      document.getElementById('appPrincipal').classList.add('hidden');
+      document.getElementById('pantallaLogin').classList.remove('hidden');
+      const errEl = document.getElementById('errorLogin');
+      if (mensajeError) {
+        errEl.innerText = mensajeError;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.classList.add('hidden');
+      }
+    }
+
+    function cerrarSesion() {
+      sessionStorage.removeItem(STORAGE_KEY);
+      claveActual = "";
+      document.getElementById('inputClave').value = "";
+      mostrarLogin();
+    }
+
+    document.getElementById('formLogin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnEntrar');
+      btn.disabled = true;
+      btn.innerText = "Validando...";
+      claveActual = document.getElementById('inputClave').value.trim();
+
+      const ok = await cargarClientes();
+      btn.disabled = false;
+      btn.innerText = "Ingresar";
+
+      if (ok) {
+        sessionStorage.setItem(STORAGE_KEY, claveActual);
+        mostrarApp();
+      } else {
+        sessionStorage.removeItem(STORAGE_KEY);
+        mostrarLogin("Clave incorrecta. Intenta nuevamente.");
+      }
+    });
+
+    async function cargarClientes() {
+      const loadingEl = document.getElementById('loading');
+      const listaEl = document.getElementById('listaClientes');
+      loadingEl.classList.remove('hidden');
+      listaEl.classList.add('hidden');
+
+      try {
+        const url = `${API_URL}?vendedor=${encodeURIComponent(vendedorActual)}&clave=${encodeURIComponent(claveActual)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.error) {
+          loadingEl.innerText = data.error;
+          return false;
+        }
+
+        clientesData = data.clientes || [];
+        loadingEl.classList.add('hidden');
+        listaEl.classList.remove('hidden');
+        renderizar();
+        return true;
+      } catch (e) {
+        loadingEl.innerText = "Error de conexión con el servidor.";
+        return false;
+      }
+    }
+
+    function renderizar() {
+      const texto = document.getElementById('buscador').value.toLowerCase();
+      const estadoFiltro = document.getElementById('filtroEstado').value.toLowerCase();
+      const contenedor = document.getElementById('listaClientes');
+      contenedor.innerHTML = "";
+
+      const filtrados = clientesData.filter(c => {
+        const coincideTexto = String(c.nombre).toLowerCase().includes(texto) || String(c.nroCliente).includes(texto);
+        const coincideEstado = !estadoFiltro || String(c.estado).toLowerCase() === estadoFiltro;
+        return coincideTexto && coincideEstado;
+      });
+
+      if (filtrados.length === 0) {
+        contenedor.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-sm text-slate-500">No hay clientes para mostrar con ese filtro.</div>`;
+        return;
+      }
+
+      filtrados.forEach(c => {
+        const badgeColor = c.estado.toLowerCase() === 'inactivo' ? 'bg-rose-100 text-rose-700' :
+                           c.estado.toLowerCase() === 'en riesgo' ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-700';
+
+        contenedor.innerHTML += `
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-slate-900">${c.nombre}</span>
+                <span class="text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-600">#${c.nroCliente}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full font-medium ${badgeColor}">${c.estado}</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1 space-x-3">
+                <span>Tel: ${c.telefono || '-'}</span>
+                <span>Últ. compra: ${c.ultimaCompra} (${c.canalUltima || '-'})</span>
+              </div>
+            </div>
+            <button onclick='abrirModal(${JSON.stringify(c)})' class="w-full md:w-auto px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">
+              Gestionar
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    function abrirModal(cliente) {
+      document.getElementById('inputFila').value = cliente.fila;
+      document.getElementById('inputNro').value = cliente.nroCliente;
+      document.getElementById('inputNombre').value = cliente.nombre;
+      document.getElementById('modalTitulo').innerText = cliente.nombre;
+      document.getElementById('modalSubtitulo').innerText = `N° Cliente: ${cliente.nroCliente} | CUIT: ${cliente.cuit} | Tel: ${cliente.telefono}`;
+      document.getElementById('formGestion').reset();
+      toggleCampos();
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('modal').classList.add('flex');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modal').classList.add('hidden');
+      document.getElementById('modal').classList.remove('flex');
+    }
+
+    function toggleCampos() {
+      const esBaja = document.querySelector('input[name="decision"]:checked').value === "Dar de baja";
+      const bloqueMotivo = document.getElementById('bloqueMotivo');
+      const selectMotivo = document.getElementById('selectMotivo');
+      const labelNotas = document.getElementById('labelNotas');
+
+      if (esBaja) {
+        bloqueMotivo.classList.remove('hidden');
+        selectMotivo.required = true;
+        labelNotas.innerText = "Detalle de la comunicación de baja (Obligatorio) *";
+      } else {
+        bloqueMotivo.classList.add('hidden');
+        selectMotivo.required = false;
+        selectMotivo.value = "";
+        labelNotas.innerText = "Anotaciones de seguimiento (Obligatorio) *";
+      }
+    }
+
+    document.getElementById('formGestion').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnGuardar');
+      btn.disabled = true;
+      btn.innerText = "Guardando...";
+
+      const payload = {
+        vendedor: vendedorActual,
+        clave: claveActual,
+        fila: Number(document.getElementById('inputFila').value),
+        nroCliente: document.getElementById('inputNro').value,
+        nombre: document.getElementById('inputNombre').value,
+        decision: document.querySelector('input[name="decision"]:checked').value,
+        motivo: document.getElementById('selectMotivo').value,
+        notas: document.getElementById('textareaNotas').value
+      };
+
+      await fetch(API_URL, {
+        method: "POST",
+        mode: "no-cors",
+        body: JSON.stringify(payload)
+      });
+
+      btn.disabled = false;
+      btn.innerText = "Guardar gestión";
+      cerrarModal();
+      alert("Gestión registrada correctamente");
+      if (payload.decision === "Dar de baja") cargarClientes();
+    });
+
+    document.getElementById('buscador').addEventListener('input', renderizar);
+    document.getElementById('filtroEstado').addEventListener('change', renderizar);
+
+    if (claveActual) {
+      cargarClientes().then(ok => {
+        if (ok) mostrarApp();
+        else mostrarLogin();
+      });
+    } else {
+      mostrarLogin();
+    }
+  </script>
+</body>
+</html>
