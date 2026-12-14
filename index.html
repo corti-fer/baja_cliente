@@ -44,7 +44,7 @@
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-3">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Panel de Seguimiento</h1>
-        <p class="text-sm text-slate-500">Vendedor: <strong id="labelVendedor" class="text-slate-700"></strong></p>
+        <p class="text-sm text-slate-500">Vendedor: <strong id="labelVendedor" class="text-slate-700"></strong> · Las gestiones se guardan en Respuestas_Vendedores</p>
       </div>
       <div class="flex items-center gap-3">
         <button type="button" onclick="cargarClientes()" class="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 font-medium">
@@ -150,7 +150,7 @@
         </div>
 
         <div id="bloqueNuevoEstado">
-          <label class="block text-sm font-medium mb-1">Actualizar estado en planilla *</label>
+          <label class="block text-sm font-medium mb-1">Estado de gestión a registrar *</label>
           <select id="selectNuevoEstado" class="w-full border rounded-lg p-2.5 text-sm bg-white">
             <option value="En seguimiento">En seguimiento (pasa a Gestionados)</option>
             <option value="Activo">Activo (pasa a Gestionados)</option>
@@ -346,11 +346,13 @@
                 <span class="font-bold text-slate-900">${c.nombre}</span>
                 <span class="text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-600">#${c.nroCliente}</span>
                 <span class="text-xs px-2 py-0.5 rounded-full font-medium ${badgeColor}">${c.estado}</span>
+                ${c.estadoOriginal && c.estadoOriginal !== c.estado ? `<span class="text-[11px] text-slate-400">(Original: ${c.estadoOriginal})</span>` : ""}
               </div>
               <div class="text-xs text-slate-500 mt-1 space-x-3">
                 <span>Tel: ${c.telefono || '-'}</span>
                 <span>Últ. compra: ${c.ultimaCompra} (${c.canalUltima || '-'})</span>
               </div>
+              ${c.ultimaNota ? `<div class="text-xs text-slate-600 mt-1 bg-slate-50 px-2.5 py-1 rounded border border-slate-100">Última nota: ${c.ultimaNota}</div>` : ""}
             </div>
             <button onclick='abrirModal(${JSON.stringify(c)})' class="w-full md:w-auto px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">
               ${botonTexto}
@@ -404,22 +406,23 @@
       btn.disabled = true;
       btn.innerText = "Guardando...";
 
-      const fila = Number(document.getElementById('inputFila').value);
+      const nroCliente = String(document.getElementById('inputNro').value).trim();
       const decision = document.querySelector('input[name="decision"]:checked').value;
       const nuevoEstado = decision === "Dar de baja"
         ? "Baja"
         : document.getElementById('selectNuevoEstado').value;
+      const notas = document.getElementById('textareaNotas').value;
 
       const payload = {
         vendedor: vendedorActual,
         clave: claveActual,
-        fila: fila,
-        nroCliente: document.getElementById('inputNro').value,
+        fila: Number(document.getElementById('inputFila').value),
+        nroCliente: nroCliente,
         nombre: document.getElementById('inputNombre').value,
         decision: decision,
         nuevoEstado: nuevoEstado,
         motivo: document.getElementById('selectMotivo').value,
-        notas: document.getElementById('textareaNotas').value
+        notas: notas
       };
 
       await fetch(API_URL, {
@@ -428,9 +431,10 @@
         body: JSON.stringify(payload)
       });
 
-      const idx = clientesData.findIndex(c => c.fila === fila);
+      const idx = clientesData.findIndex(c => String(c.nroCliente).trim() === nroCliente);
       if (idx !== -1) {
         clientesData[idx].estado = nuevoEstado;
+        clientesData[idx].ultimaNota = notas;
         const estLow = nuevoEstado.toLowerCase();
         if (estLow === "baja") {
           clientesData[idx].grupo = "baja";
