@@ -8,17 +8,28 @@
 </head>
 <body class="bg-slate-100 text-slate-800 p-4 md:p-8">
 
-  <!-- Pantalla de Clave -->
-  <div id="pantallaLogin" class="min-h-[80vh] flex items-center justify-center">
+  <!-- Enlace sin vendedor (URL principal) -->
+  <div id="pantallaSinEnlace" class="min-h-[80vh] flex items-center justify-center hidden">
+    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200 max-w-md w-full text-center">
+      <h1 class="text-xl font-bold text-slate-900 mb-2">Enlace no especificado</h1>
+      <p class="text-sm text-slate-600">
+        Este acceso requiere un enlace personalizado por vendedor (por ejemplo, incluyendo <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">?vendedor=Nombre%20Vendedor</code>).
+      </p>
+    </div>
+  </div>
+
+  <!-- Pantalla de Clave del Vendedor -->
+  <div id="pantallaLogin" class="min-h-[80vh] flex items-center justify-center hidden">
     <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200 max-w-sm w-full">
-      <h1 class="text-xl font-bold text-slate-900 mb-1">Acceso de Vendedores</h1>
-      <p class="text-xs text-slate-500 mb-4">Vendedor / Pestaña: <strong id="loginVendedor" class="text-slate-700"></strong></p>
+      <h1 class="text-xl font-bold text-slate-900 mb-1">Acceso de Vendedor</h1>
+      <p class="text-sm text-slate-600 mb-4">Vendedor: <strong id="loginVendedor" class="text-slate-900"></strong></p>
 
       <form id="formLogin" class="space-y-4">
         <div>
           <label class="block text-sm font-medium mb-1">Clave de acceso</label>
           <input type="password" id="inputClave" required placeholder="Ingresa tu clave..." class="w-full border rounded-lg px-3 py-2 text-sm">
         </div>
+
         <p id="errorLogin" class="text-xs text-rose-600 hidden"></p>
         <button type="submit" id="btnEntrar" class="w-full bg-slate-900 text-white py-2 rounded-lg text-sm font-medium hover:bg-slate-800">
           Ingresar
@@ -33,14 +44,14 @@
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-3">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Panel de Seguimiento</h1>
-        <p class="text-sm text-slate-500">Vendedor / Pestaña: <strong id="labelVendedor" class="text-slate-700"></strong></p>
+        <p class="text-sm text-slate-500">Vendedor: <strong id="labelVendedor" class="text-slate-700"></strong></p>
       </div>
       <div class="flex items-center gap-3">
         <button type="button" onclick="cargarClientes()" class="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 font-medium">
           Actualizar datos
         </button>
         <button type="button" onclick="cerrarSesion()" class="text-xs text-slate-600 hover:text-slate-900 underline px-2 py-1">
-          Salir
+          Bloquear / Salir
         </button>
       </div>
     </div>
@@ -138,7 +149,6 @@
           </div>
         </div>
 
-        <!-- Selector de nuevo estado cuando sigue activo -->
         <div id="bloqueNuevoEstado">
           <label class="block text-sm font-medium mb-1">Actualizar estado en planilla *</label>
           <select id="selectNuevoEstado" class="w-full border rounded-lg p-2.5 text-sm bg-white">
@@ -150,7 +160,6 @@
           </select>
         </div>
 
-        <!-- Campo condicional solo para Baja -->
         <div id="bloqueMotivo" class="hidden">
           <label class="block text-sm font-medium mb-1">Motivo de la baja *</label>
           <select id="selectMotivo" class="w-full border rounded-lg p-2.5 text-sm bg-white">
@@ -180,22 +189,29 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbxphr-XNlipBnU90yfVWXzpTz3s-adXSWxkIlC3_rC1LU0O3kUjMukYH9hS2WTQVcQ/exec";
     const params = new URLSearchParams(window.location.search);
-    const vendedorActual = (params.get("vendedor") || "Diego Liva").trim();
-    const STORAGE_KEY = `clave_vendedor_${vendedorActual}`;
+    const vendedorActual = (params.get("vendedor") || "").trim();
+    const STORAGE_KEY = vendedorActual ? `clave_vendedor_${vendedorActual}` : "";
 
-    let claveActual = sessionStorage.getItem(STORAGE_KEY) || "";
+    let claveActual = STORAGE_KEY ? (sessionStorage.getItem(STORAGE_KEY) || "") : "";
     let clientesData = [];
     let grupoActivo = "pendiente";
 
-    document.getElementById('loginVendedor').innerText = vendedorActual;
-    document.getElementById('labelVendedor').innerText = vendedorActual;
+    function mostrarSinEnlace() {
+      document.getElementById('pantallaSinEnlace').classList.remove('hidden');
+      document.getElementById('pantallaLogin').classList.add('hidden');
+      document.getElementById('appPrincipal').classList.add('hidden');
+    }
 
     function mostrarApp() {
+      document.getElementById('labelVendedor').innerText = vendedorActual;
+      document.getElementById('pantallaSinEnlace').classList.add('hidden');
       document.getElementById('pantallaLogin').classList.add('hidden');
       document.getElementById('appPrincipal').classList.remove('hidden');
     }
 
     function mostrarLogin(mensajeError = "") {
+      document.getElementById('loginVendedor').innerText = vendedorActual;
+      document.getElementById('pantallaSinEnlace').classList.add('hidden');
       document.getElementById('appPrincipal').classList.add('hidden');
       document.getElementById('pantallaLogin').classList.remove('hidden');
       const errEl = document.getElementById('errorLogin');
@@ -208,7 +224,9 @@
     }
 
     function cerrarSesion() {
-      sessionStorage.removeItem(STORAGE_KEY);
+      if (STORAGE_KEY) {
+        sessionStorage.removeItem(STORAGE_KEY);
+      }
       claveActual = "";
       document.getElementById('inputClave').value = "";
       mostrarLogin();
@@ -254,15 +272,16 @@
       btn.innerText = "Ingresar";
 
       if (ok) {
-        sessionStorage.setItem(STORAGE_KEY, claveActual);
+        if (STORAGE_KEY) sessionStorage.setItem(STORAGE_KEY, claveActual);
         mostrarApp();
       } else {
-        sessionStorage.removeItem(STORAGE_KEY);
+        if (STORAGE_KEY) sessionStorage.removeItem(STORAGE_KEY);
         mostrarLogin("Clave incorrecta. Intenta nuevamente.");
       }
     });
 
     async function cargarClientes() {
+      if (!vendedorActual) return false;
       const loadingEl = document.getElementById('loading');
       const listaEl = document.getElementById('listaClientes');
       loadingEl.classList.remove('hidden');
@@ -409,7 +428,6 @@
         body: JSON.stringify(payload)
       });
 
-      // Actualización inmediata en el panel y la lista local
       const idx = clientesData.findIndex(c => c.fila === fila);
       if (idx !== -1) {
         clientesData[idx].estado = nuevoEstado;
@@ -433,7 +451,9 @@
     document.getElementById('buscador').addEventListener('input', renderizar);
     document.getElementById('filtroEstado').addEventListener('change', renderizar);
 
-    if (claveActual) {
+    if (!vendedorActual) {
+      mostrarSinEnlace();
+    } else if (claveActual) {
       cargarClientes().then(ok => {
         if (ok) mostrarApp();
         else mostrarLogin();
